@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+mark {
+  background-color: rgba(250, 204, 21, 0.35);
+  color: inherit;
+  padding: 0 3px;
+  border-radius: 4px;
+}
