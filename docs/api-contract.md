@@ -1,0 +1,160 @@
+# API Contract — Smart File Finder
+
+Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `/api` через Vite).  
+Интерактивная документация Swagger доступна по адресу `/docs`.
+
+---
+
+## 1. Проверка состояния
+
+### `GET /api/health`
+
+Ответ `200 OK`:
+```json
+{
+  "status": "ok"
+}
+```
+
+---
+
+## 2. Управление папками и индексацией
+
+### `GET /api/folders`
+Возвращает список отслеживаемых папок и общее количество проиндексированных файлов.
+
+Ответ `200 OK`:
+```json
+{
+  "folders": [
+    {
+      "id": 1,
+      "path": "/root/smart-file-finder/demo_files",
+      "files_count": 12,
+      "last_indexed_at": "2026-12-03 08:30:00"
+    }
+  ],
+  "total_files": 12
+}
+```
+
+### `POST /api/folders/pick`
+Добавляет папку и сразу запускает её индексацию. Если `path` не передан (или `null`), открывается системный диалог выбора папки.
+
+Запрос (опционально):
+```json
+{
+  "path": "/root/smart-file-finder/demo_files"
+}
+```
+
+Ответ `200 OK`:
+```json
+{
+  "id": 1,
+  "path": "/root/smart-file-finder/demo_files",
+  "files_count": 12,
+  "last_indexed_at": "2026-12-03 08:30:00"
+}
+```
+
+Ошибки: `400 Bad Request` — выбор отменён пользователем или папка не существует.
+
+### `DELETE /api/folders/{folder_id}`
+Удаляет папку из списка и каскадно очищает все связанные файлы из SQLite и FTS5.
+
+Ответ `200 OK`:
+```json
+{
+  "status": "ok",
+  "deleted_id": 1
+}
+```
+
+Ошибки: `404 Not Found` — папка с таким `id` не найдена.
+
+### `POST /api/index/rebuild`
+Запускает переиндексацию всех добавленных папок.
+
+Ответ `200 OK`:
+```json
+{
+  "status": "ok",
+  "indexed_files": 12,
+  "skipped_files": 0,
+  "duration_ms": 185
+}
+```
+
+---
+
+## 3. Умный поиск
+
+### `POST /api/search`
+Преобразует запрос на естественном языке в структурированные фильтры через OpenRouter и выполняет поиск по SQLite + FTS5.
+
+Запрос:
+```json
+{
+  "query": "найди pdf договор аренды за осень меньше 5 мб"
+}
+```
+
+Ответ `200 OK`:
+```json
+{
+  "query": "найди pdf договор аренды за осень меньше 5 мб",
+  "fallback_used": false,
+  "parsed_filters": {
+    "extensions": ["pdf", "docx"],
+    "date_from": "2026-09-01",
+    "date_to": "2026-11-30",
+    "min_size_bytes": null,
+    "max_size_bytes": 5242880,
+    "keywords": ["договор", "аренда"]
+  },
+  "results": [
+    {
+      "id": 1,
+      "name": "dogovor_arendy_2026.pdf",
+      "path": "/root/smart-file-finder/demo_files/dogovor_arendy_2026.pdf",
+      "extension": "pdf",
+      "size_bytes": 1420500,
+      "modified_at": "2026-10-18T14:20:00",
+      "snippet": "...настоящий <mark>договор</mark> <mark>аренды</mark> помещения заключен сроком на 11 месяцев...",
+      "match_reasons": [
+        "Тип файла: PDF",
+        "Изменен в заданный период",
+        "Найдено в тексте: договор, аренда"
+      ]
+    }
+  ]
+}
+```
+
+Примечания для фронтенда:
+* `fallback_used: true` означает, что LLM была недоступна или вернула некорректный JSON, поэтому выполнен резервный полнотекстовый поиск.
+* Пустые массивы фильтров приходят как `[]`, незаданные границы дат и размеров — как `null`.
+
+---
+
+## 4. Открытие файлов
+
+### `POST /api/files/open`
+Открывает файл программой по умолчанию (`mode: "file"`) либо содержащую его папку в файловом менеджере (`mode: "folder"`).
+
+Запрос:
+```json
+{
+  "path": "/root/smart-file-finder/demo_files/dogovor_arendy_2026.pdf",
+  "mode": "file"
+}
+```
+
+Ответ `200 OK`:
+```json
+{
+  "status": "ok",
+  "message": "Файл открыт"
+}
+```
