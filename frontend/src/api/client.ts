@@ -13,20 +13,13 @@ export interface FoldersState {
 }
 
 function normalizeFoldersResponse(raw: unknown): FoldersState {
-  if (Array.isArray(raw)) {
-    const folders = raw as FolderInfo[];
-    const total = folders.reduce((sum, f) => sum + (f.files_count || 0), 0);
-    const last = folders[0]?.last_indexed ?? null;
-    return { folders, total_files: total, last_updated: last, is_mock: false };
-  }
-
   const obj = raw as Partial<FoldersState>;
   const folders = Array.isArray(obj.folders) ? obj.folders : [];
   const total =
     typeof obj.total_files === 'number'
       ? obj.total_files
       : folders.reduce((sum, f) => sum + (f.files_count || 0), 0);
-  const last = obj.last_updated ?? folders[0]?.last_indexed ?? null;
+  const last = folders[0]?.last_indexed_at ?? null;
 
   return { folders, total_files: total, last_updated: last, is_mock: false };
 }
@@ -42,7 +35,7 @@ export async function fetchFolders(): Promise<FoldersState> {
     return {
       folders: MOCK_FOLDERS,
       total_files: total,
-      last_updated: MOCK_FOLDERS[0]?.last_indexed ?? null,
+      last_updated: MOCK_FOLDERS[0]?.last_indexed_at ?? null,
       is_mock: true,
     };
   }
@@ -51,17 +44,19 @@ export async function fetchFolders(): Promise<FoldersState> {
 export async function pickFolder(): Promise<FoldersState> {
   const res = await fetch('/api/folders/pick', { method: 'POST' });
   if (!res.ok) {
-    throw new Error(`Ошибка выбора папки (HTTP ${res.status})`);
+    const errBody = await res.json().catch(() => null);
+    throw new Error(errBody?.detail || `Ошибка выбора папки (HTTP ${res.status})`);
   }
   return fetchFolders();
 }
 
-export async function removeFolder(path: string): Promise<FoldersState> {
-  const res = await fetch(`/api/folders?path=${encodeURIComponent(path)}`, {
+export async function removeFolder(folderId: number): Promise<FoldersState> {
+  const res = await fetch(`/api/folders/${folderId}`, {
     method: 'DELETE',
   });
   if (!res.ok) {
-    throw new Error(`Не удалось удалить папку (HTTP ${res.status})`);
+    const errBody = await res.json().catch(() => null);
+    throw new Error(errBody?.detail || `Не удалось удалить папку (HTTP ${res.status})`);
   }
   return fetchFolders();
 }
@@ -97,26 +92,7 @@ export async function searchFiles(query: string): Promise<{ data: SearchResponse
     return { data: json as SearchResponse, isMock: false };
   }
 
-  await new Promise((r) => setTimeout(r, 1100));
-
-  const q = query.toLowerCase();
-  if (q.includes('ошибка') || q.includes('лимит')) {
-    throw new Error('Превышен лимит запросов OpenRouter API (429 Too Many Requests). Попробуйте позже.');
-  }
-
-  if (q.includes('пусто') || q.includes('несуществующий')) {
-    return {
-      isMock: true,
-      data: {
-        parsed_filters: {
-          extensions: ['pdf'],
-          keywords: [query.trim()],
-        },
-        results: [],
-      },
-    };
-  }
-
+  await new Promise((r) => setTimeout(r, 1000));
   return { data: MOCK_SEARCH_RESPONSE, isMock: true };
 }
 
@@ -128,11 +104,10 @@ export async function openFileInOS(path: string, mode: 'file' | 'folder'): Promi
   });
 
   const text = await res.text();
-  if (!res.ok && !text) {
-    return false;
-  }
+  if (!res.ok && !text) return false;
   if (!res.ok) {
-    throw new Error(`Не удалось открыть объект (HTTP ${res.status})`);
+    const errBody = text ? JSON.parse(text) : null;
+    throw new Error(errBody?.detail || `Не удалось открыть объект (HTTP ${res.status})`);
   }
   return true;
 }
