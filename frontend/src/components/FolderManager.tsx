@@ -41,18 +41,20 @@ export function FolderManager({ state, onUpdate, onBack }: FolderManagerProps) {
     } catch (err) {
       if (state.is_mock) {
         const fakePath = `C:\\Users\\Demo\\Folder_${state.folders.length + 1}`;
+        const now = new Date().toISOString();
         const nextFolders = [
           ...state.folders,
           {
+            id: Date.now(),
             path: fakePath,
             files_count: 8,
-            last_indexed: new Date().toISOString(),
+            last_indexed_at: now,
           },
         ];
         onUpdate({
           folders: nextFolders,
           total_files: state.total_files + 8,
-          last_updated: new Date().toISOString(),
+          last_updated: now,
           is_mock: true,
         });
         setStatusMessage('Добавлена тестовая папка (режим мок-данных)');
@@ -64,15 +66,15 @@ export function FolderManager({ state, onUpdate, onBack }: FolderManagerProps) {
     }
   };
 
-  const handleRemoveFolder = async (targetPath: string) => {
+  const handleRemoveFolder = async (folderId: number) => {
     setError(null);
     setStatusMessage(null);
     try {
-      const updated = await removeFolder(targetPath);
+      const updated = await removeFolder(folderId);
       onUpdate(updated);
     } catch (err) {
       if (state.is_mock) {
-        const nextFolders = state.folders.filter((f) => f.path !== targetPath);
+        const nextFolders = state.folders.filter((f) => f.id !== folderId);
         const total = nextFolders.reduce((s, f) => s + f.files_count, 0);
         onUpdate({
           ...state,
@@ -108,7 +110,7 @@ export function FolderManager({ state, onUpdate, onBack }: FolderManagerProps) {
         const now = new Date().toISOString();
         onUpdate({
           ...state,
-          folders: state.folders.map((f) => ({ ...f, last_indexed: now })),
+          folders: state.folders.map((f) => ({ ...f, last_indexed_at: now })),
           last_updated: now,
         });
         setStatusMessage('Индекс обновлен (режим мок-данных)');
@@ -233,7 +235,7 @@ export function FolderManager({ state, onUpdate, onBack }: FolderManagerProps) {
         ) : (
           state.folders.map((folder) => (
             <div
-              key={folder.path}
+              key={folder.id}
               className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-800/30 transition"
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -242,13 +244,15 @@ export function FolderManager({ state, onUpdate, onBack }: FolderManagerProps) {
                   <div className="text-xs font-medium text-zinc-200 truncate">{folder.path}</div>
                   <div className="text-[11px] text-zinc-500">
                     Файлов: {folder.files_count} • Обновлено:{' '}
-                    {new Date(folder.last_indexed).toLocaleDateString('ru-RU')}
+                    {folder.last_indexed_at
+                      ? new Date(folder.last_indexed_at).toLocaleDateString('ru-RU')
+                      : 'не индексировалась'}
                   </div>
                 </div>
               </div>
 
               <button
-                onClick={() => handleRemoveFolder(folder.path)}
+                onClick={() => handleRemoveFolder(folder.id)}
                 title="Удалить папку из индекса"
                 className="p-1.5 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition cursor-pointer shrink-0"
               >
