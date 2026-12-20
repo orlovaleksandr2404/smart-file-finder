@@ -1,3 +1,4 @@
+from app.services.file_opener import open_path_in_os
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -33,8 +34,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="API",
-    version="0.3.0",
+    title="Smart File Finder API",
+    version="0.4.0",
     lifespan=lifespan,
 )
 
@@ -156,8 +157,8 @@ def delete_folder(folder_id: int):
 
 
 @app.post("/api/index/rebuild", response_model=RebuildResponse)
-def rebuild_index():
-    result = rebuild_all_folders()
+def rebuild_index(force: bool = Query(default=False)):
+    result = rebuild_all_folders(force=force)
     return RebuildResponse(**result)
 
 
@@ -175,8 +176,16 @@ def search_files(payload: SearchRequest):
 
 @app.post("/api/files/open", response_model=OpenFileResponse)
 def open_file(payload: OpenFileRequest):
-    # Заглушка до этапа 4 (открытие файла/папки в ОС)
-    return OpenFileResponse(
-        status="ok",
-        message=f"[STUB] Запрос на открытие ({payload.mode}): {payload.path}",
-    )
+    try:
+        message = open_path_in_os(payload.path, payload.mode)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Не удалось открыть объект в ОС: {exc}",
+        )
+
+    return OpenFileResponse(status="ok", message=message)
