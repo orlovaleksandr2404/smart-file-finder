@@ -1,8 +1,13 @@
 import sqlite3
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv()
 
 from app.db import get_connection, init_db
 from app.schemas import (
@@ -11,14 +16,14 @@ from app.schemas import (
     FoldersResponse,
     OpenFileRequest,
     OpenFileResponse,
-    ParsedFilters,
     RebuildResponse,
     SearchRequest,
     SearchResponse,
-    SearchResultItem,
 )
 from app.services.folder_picker import open_native_folder_dialog, validate_folder_path
 from app.services.indexer import index_folder, rebuild_all_folders
+from app.services.llm_parser import parse_query_to_filters
+from app.services.search_engine import execute_search
 
 
 @asynccontextmanager
@@ -28,8 +33,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="File Spotlight API",
-    version="0.2.0",
+    title="API",
+    version="0.3.0",
     lifespan=lifespan,
 )
 
@@ -132,6 +137,15 @@ def pick_folder(payload: FolderPickRequest | None = None):
     )
 
 
+@app.delete("/api/folders")
+def delete_folder_by_path(path: str = Query(..., min_length=1)):
+    with get_connection() as conn:
+        cursor = conn.execute("DELETE FROM folders WHERE path = ?", (path,))
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=404, detail="Папка не найдена")
+    return {"status": "ok", "deleted_path": path}
+
+
 @app.delete("/api/folders/{folder_id}")
 def delete_folder(folder_id: int):
     with get_connection() as conn:
@@ -149,33 +163,13 @@ def rebuild_index():
 
 @app.post("/api/search", response_model=SearchResponse)
 def search_files(payload: SearchRequest):
-    # Заглушка
+    parsed_filters, fallback_used = parse_query_to_filters(payload.query)
+    results = execute_search(parsed_filters, fallback_used=fallback_used)
     return SearchResponse(
         query=payload.query,
-        fallback_used=False,
-        parsed_filters=ParsedFilters(
-            extensions=["pdf", "docx"],
-            date_from="2026-10-01",
-            date_to="2026-12-03",
-            max_size_bytes=5_242_880,
-            keywords=["договор", "аренда"],
-        ),
-        results=[
-            SearchResultItem(
-                id=1,
-                name="dogovor_arendy_2026.pdf",
-                path="/demo_files/docs/dogovor_arendy_2026.pdf",
-                extension="pdf",
-                size_bytes=1_420_500,
-                modified_at="2026-10-18T14:20:00",
-                snippet="...настоящий <mark>договор</mark> <mark>аренды</mark> помещения заключен сроком на 11 месяцев...",
-                match_reasons=[
-                    "Тип файла: PDF",
-                    "Изменен в заданный период",
-                    "Найдено в тексте: договор, аренда",
-                ],
-            )
-        ],
+        fallback_used=fallback_used,
+        parsed_filters=parsed_filters,
+        results=results,
     )
 
 
