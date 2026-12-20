@@ -17,8 +17,7 @@ IGNORED_DIRS = {
 }
 
 
-def index_folder(folder_id: int, folder_path: str) -> tuple[int, int]:
-    """Индексирует одну папку. Возвращает (indexed_files, skipped_files)."""
+def index_folder(folder_id: int, folder_path: str, force: bool = False) -> tuple[int, int]:
     root = Path(folder_path)
     if not root.exists() or not root.is_dir():
         return 0, 0
@@ -63,7 +62,12 @@ def index_folder(folder_id: int, folder_path: str) -> tuple[int, int]:
                 extension = file_path.suffix.lstrip(".").lower()
 
                 existing = existing_map.get(str_path)
-                if existing and existing[1] == size_bytes and existing[2] == modified_at:
+                if (
+                    not force
+                    and existing
+                    and existing[1] == size_bytes
+                    and existing[2] == modified_at
+                ):
                     indexed_count += 1
                     continue
 
@@ -122,7 +126,7 @@ def index_folder(folder_id: int, folder_path: str) -> tuple[int, int]:
     return indexed_count, skipped_count
 
 
-def rebuild_all_folders() -> dict:
+def rebuild_all_folders(force: bool = False) -> dict:
     start = time.perf_counter()
     total_indexed = 0
     total_skipped = 0
@@ -131,7 +135,7 @@ def rebuild_all_folders() -> dict:
         folders = conn.execute("SELECT id, path FROM folders").fetchall()
 
     for folder in folders:
-        indexed, skipped = index_folder(folder["id"], folder["path"])
+        indexed, skipped = index_folder(folder["id"], folder["path"], force=force)
         total_indexed += indexed
         total_skipped += skipped
 
