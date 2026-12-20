@@ -9,15 +9,17 @@ def _is_wsl() -> bool:
 
 def _pick_folder_wsl() -> str | None:
     ps_script = (
-        "Add-Type -AssemblyName System.Windows.Forms; "
-        "$f = New-Object System.Windows.Forms.FolderBrowserDialog; "
-        "$f.Description = 'Выберите папку для индексации'; "
-        "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+        "$app = New-Object -ComObject Shell.Application; "
+        "$folder = $app.BrowseForFolder(0, 'Выберите папку для индексации', 0x50, 0); "
+        "if ($folder) { Write-Output $folder.Self.Path }"
     )
     result = subprocess.run(
         ["powershell.exe", "-NoProfile", "-Command", ps_script],
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=120,
     )
     win_path = result.stdout.strip()
@@ -28,10 +30,10 @@ def _pick_folder_wsl() -> str | None:
         ["wslpath", "-u", win_path],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
     return wsl_res.stdout.strip()
-
 
 def _pick_folder_tk() -> str | None:
     import tkinter as tk
