@@ -16,10 +16,14 @@ def _format_size(size_bytes: int) -> str:
     return f"{size_bytes / (1024 * 1024):.1f} МБ"
 
 
+def _norm(text: str) -> str:
+    return text.lower().replace("ё", "е")
+
+
 def _prepare_fts_tokens(keywords: list[str]) -> list[str]:
     tokens: list[str] = []
     for kw in keywords:
-        parts = re.findall(r"[а-яёa-z0-9]+", kw.lower())
+        parts = re.findall(r"[а-яёa-z0-9]+", _norm(kw))
         for part in parts:
             if len(part) >= 2:
                 stem = part[:-1] if len(part) >= 6 else part
@@ -60,13 +64,14 @@ def _build_match_reasons(
         reasons.append(f"Размер подходит ({_format_size(row['size_bytes'])})")
 
     if filters.keywords:
-        name_lower = row["name"].lower()
-        content_lower = (row["content_text"] or "").lower()
+        name_lower = _norm(row["name"])
+        content_lower = _norm(row["content_text"] or "")
         matched_in_name: list[str] = []
         matched_in_text: list[str] = []
 
         for kw in filters.keywords:
-            stem = kw[:-1] if len(kw) >= 6 else kw
+            clean_kw = _norm(kw)
+            stem = clean_kw[:-1] if len(clean_kw) >= 6 else clean_kw
             if stem in name_lower:
                 matched_in_name.append(kw)
             if stem in content_lower:

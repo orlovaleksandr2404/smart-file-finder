@@ -64,4 +64,5 @@ def extract_text(path: Path, extension: str) -> str:
     except Exception:
         return ""
 
-    return " ".join(text.split())[:MAX_TEXT_CHARS]
+    normalized = " ".join(text.split())[:MAX_TEXT_CHARS]
+    return normalized.replace("ё", "е").replace("Ё", "Е")
