@@ -44,13 +44,15 @@ def make_pdf(filename: str, title: str, body: str, date_str: str, pad_kb: int = 
     pdf.ln(4)
     pdf.set_font("UniFont", size=11)
     pdf.multi_cell(0, 6, text=body)
-    pdf.output(str(path))
 
     if pad_kb > 0:
-        with open(path, "ab") as f:
-            comment = ("\n% " + ("demo-data-" * 100)) * (pad_kb // 1)
-            f.write(comment.encode("ascii")[: pad_kb * 1024])
+        pdf.embed_file(
+            bytes=b"\x00" * (pad_kb * 1024),
+            basename="pad.bin",
+            compress=False,
+        )
 
+    pdf.output(str(path))
     set_file_date(path, date_str)
 
 
