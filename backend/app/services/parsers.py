@@ -1,6 +1,10 @@
+import logging
 from pathlib import Path
-from pypdf import PdfReader
+
 from docx import Document
+from pypdf import PdfReader
+
+logger = logging.getLogger(__name__)
 
 TEXT_EXTENSIONS = {"txt", "pdf", "docx"}
 MAX_TEXT_CHARS = 200_000
@@ -19,7 +23,9 @@ def _read_txt(path: Path) -> str:
 def _read_pdf(path: Path) -> str:
     reader = PdfReader(str(path))
     if reader.is_encrypted:
+        logger.warning("Пропущен зашифрованный PDF: %s", path)
         return ""
+
     chunks: list[str] = []
     total_len = 0
     for page in reader.pages:
@@ -29,6 +35,11 @@ def _read_pdf(path: Path) -> str:
             total_len += len(text)
             if total_len >= MAX_TEXT_CHARS:
                 break
+
+    if not chunks:
+        logger.warning("PDF без текстового слоя (возможно, скан): %s", path)
+        return ""
+
     return "\n".join(chunks)
 
 
@@ -61,7 +72,8 @@ def extract_text(path: Path, extension: str) -> str:
             text = _read_docx(path)
         else:
             return ""
-    except Exception:
+    except Exception as exc:
+        logger.warning("Не удалось извлечь текст из %s: %s", path, exc)
         return ""
 
     normalized = " ".join(text.split())[:MAX_TEXT_CHARS]
