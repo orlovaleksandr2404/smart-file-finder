@@ -1,0 +1,1 @@
+Переменные окружения для бэкенда: LLM_PROVIDER, LLM_API_KEY, LLM_MODEL, DB_PATH. Без ключа включается обычный FTS5-поиск.
