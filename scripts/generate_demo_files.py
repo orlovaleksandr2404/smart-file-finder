@@ -46,17 +46,11 @@ def make_pdf(filename: str, title: str, body: str, date_str: str, pad_kb: int = 
     pdf.multi_cell(0, 6, text=body)
 
     if pad_kb > 0:
-        pdf.set_compression(False)
-        filler_line = "demo-padding-data " * 10  
-        target_bytes = pad_kb * 1024
-        pdf.add_page()
-        pdf.set_text_color(255, 255, 255)
-        pdf.set_font("UniFont", size=6)
-        written = 0
-        while written < target_bytes:
-            chunk = (filler_line + "\n") * 20
-            pdf.multi_cell(0, 2, text=chunk)
-            written += len(chunk.encode("ascii"))
+        pdf.embed_file(
+            bytes=b"\x00" * (pad_kb * 1024),
+            basename="pad.bin",
+            compress=False,
+        )
 
     pdf.output(str(path))
     set_file_date(path, date_str)

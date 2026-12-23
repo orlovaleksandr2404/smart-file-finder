@@ -6,8 +6,6 @@ from pathlib import Path
 
 import uvicorn
 import webview
-from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 
 ROOT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = ROOT_DIR / "backend"
@@ -17,17 +15,6 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.main import app  
-
-if (DIST_DIR / "assets").exists():
-    app.mount("/assets", StaticFiles(directory=str(DIST_DIR / "assets")), name="assets")
-
-
-@app.get("/{full_path:path}")
-def serve_spa(full_path: str):
-    target = DIST_DIR / full_path
-    if full_path and target.is_file():
-        return FileResponse(str(target))
-    return FileResponse(str(DIST_DIR / "index.html"))
 
 
 def _find_free_port(preferred: int = 8000) -> int:
