@@ -37,7 +37,7 @@ cp .env.example .env
 ```env
 LLM_API_KEY=ваш_ключ
 LLM_MODEL=gemini-3.5-flash-lite
-LLM_BASE_URL=[https://generativelanguage.googleapis.com/v1beta/openai/](https://generativelanguage.googleapis.com/v1beta/openai/)
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 DB_PATH=data/index.db
 ```
 

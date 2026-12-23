@@ -1,6 +1,6 @@
 # API Contract — Smart File Finder
 
-Base URL (dev): `[http://127.0.0.1:8000](http://127.0.0.1:8000)` (фронтенд проксирует `/api` через Vite).
+Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `/api` через Vite).
 Интерактивная документация Swagger доступна по адресу `/docs`.
 
 ---
