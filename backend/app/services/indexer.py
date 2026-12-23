@@ -119,8 +119,8 @@ def index_folder(folder_id: int, folder_path: str, force: bool = False) -> tuple
             )
 
         conn.execute(
-            "UPDATE folders SET last_indexed_at = datetime('now') WHERE id = ?",
-            (folder_id,),
+            "UPDATE folders SET last_indexed_at = ? WHERE id = ?",
+            (datetime.now().isoformat(timespec="seconds"), folder_id),
         )
 
     return indexed_count, skipped_count
