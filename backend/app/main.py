@@ -1,4 +1,3 @@
-from app.services.file_opener import open_path_in_os
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -21,11 +20,11 @@ from app.schemas import (
     SearchRequest,
     SearchResponse,
 )
+from app.services.file_opener import open_path_in_os
 from app.services.folder_picker import open_native_folder_dialog, validate_folder_path
 from app.services.indexer import index_folder, rebuild_all_folders
 from app.services.llm_parser import parse_query_to_filters
 from app.services.search_engine import execute_search
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
