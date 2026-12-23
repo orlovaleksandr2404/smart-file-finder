@@ -3,7 +3,8 @@ import sqlite3
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.getenv("DB_PATH", BASE_DIR / "data" / "index.db"))
+_raw_db_path = Path(os.getenv("DB_PATH", "data/index.db"))
+DB_PATH = _raw_db_path if _raw_db_path.is_absolute() else (BASE_DIR / _raw_db_path)
 
 
 def get_connection() -> sqlite3.Connection:
