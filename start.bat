@@ -28,6 +28,8 @@ if not exist "%FRONTEND_DIR%\node_modules" (
     popd
 )
 
+if /I "%~1"=="--desktop" goto :desktop
+
 echo [3/3] Запуск бэкенда и фронтенда...
 start "Smart File Finder API" /D "%BACKEND_DIR%" cmd /k ".venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000"
 
@@ -38,3 +40,22 @@ echo Swagger:   http://127.0.0.1:8000/docs
 pushd "%FRONTEND_DIR%"
 call npm run dev
 popd
+exit /b 0
+
+:desktop
+if not exist "%FRONTEND_DIR%\dist\index.html" (
+    echo [3/3] Сборка фронтенда...
+    pushd "%FRONTEND_DIR%"
+    call npm run build
+    popd
+)
+
+"%BACKEND_DIR%\.venv\Scripts\python.exe" -c "import webview" >nul 2>&1
+if errorlevel 1 (
+    echo Установка pywebview...
+    "%BACKEND_DIR%\.venv\Scripts\pip.exe" install pywebview
+)
+
+echo Запуск десктопного окна Smart File Finder...
+"%BACKEND_DIR%\.venv\Scripts\python.exe" "%ROOT_DIR%desktop.py"
+exit /b %errorlevel%
