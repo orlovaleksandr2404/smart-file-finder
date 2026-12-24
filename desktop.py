@@ -1,3 +1,4 @@
+import os
 import socket
 import subprocess
 import sys
@@ -16,7 +17,7 @@ DATES_SCRIPT = ROOT_DIR / "scripts" / "generate_demo_files.py"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from app.main import app  
+from app.main import app
 
 
 def _restore_demo_dates() -> None:
@@ -54,12 +55,9 @@ def main() -> None:
     _restore_demo_dates()
 
     port = _find_free_port(8000)
-    server_thread = threading.Thread(
-        target=uvicorn.run,
-        args=(app,),
-        kwargs={"host": "127.0.0.1", "port": port, "log_level": "warning"},
-        daemon=True,
-    )
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    server = uvicorn.Server(config)
+    server_thread = threading.Thread(target=server.run, daemon=True)
     server_thread.start()
     _wait_for_server(port)
 
@@ -72,6 +70,10 @@ def main() -> None:
         background_color="#09090b",
     )
     webview.start()
+
+    server.should_exit = True
+    server_thread.join(timeout=2)
+    os._exit(0)
 
 
 if __name__ == "__main__":
