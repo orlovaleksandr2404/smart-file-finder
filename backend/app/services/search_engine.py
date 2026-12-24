@@ -198,6 +198,17 @@ def execute_search(
 ) -> list[SearchResultItem]:
     primary_tokens = _prepare_fts_tokens(filters.keywords)
     expanded_tokens = _prepare_fts_tokens(filters.keywords + filters.related_keywords)
+    has_any_filter = bool(
+        filters.extensions
+        or filters.date_from
+        or filters.date_to
+        or filters.min_size_bytes is not None
+        or filters.max_size_bytes is not None
+        or primary_tokens
+        or expanded_tokens
+    )
+    if not has_any_filter:
+        return []
     has_strict_meta = bool(
         filters.date_from
         or filters.date_to

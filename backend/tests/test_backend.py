@@ -268,6 +268,10 @@ class TestIndexSearchAndApi(unittest.TestCase):
             delete_folder(folder.id)
         self.assertEqual(ctx.exception.status_code, 404)
 
+    def test_search_rejects_punctuation_only_query(self) -> None:
+        with self.assertRaises(HTTPException) as ctx:
+            search_files(SearchRequest(query="..."))
+        self.assertEqual(ctx.exception.status_code, 400)
 
 if __name__ == "__main__":
     unittest.main()
