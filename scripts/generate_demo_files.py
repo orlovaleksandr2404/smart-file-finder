@@ -1,86 +1,16 @@
+import argparse
 import os
 import time
 from datetime import datetime
 from pathlib import Path
 
-from docx import Document
-from fpdf import FPDF
-
 OUT_DIR = Path(__file__).resolve().parent.parent / "demo_files"
-OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
     "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
 ]
-
-
-def find_font() -> str:
-    for path in FONT_CANDIDATES:
-        if os.path.exists(path):
-            return path
-    raise FileNotFoundError(
-        "Не найден кириллический TTF-шрифт. Установи его: apt install -y fonts-dejavu-core"
-    )
-
-
-FONT_PATH = find_font()
-
-
-def set_file_date(path: Path, date_str: str) -> None:
-    dt = datetime.strptime(date_str, "%Y-%m-%d")
-    ts = time.mktime(dt.timetuple())
-    os.utime(path, (ts, ts))
-
-
-def make_pdf(filename: str, title: str, body: str, date_str: str, pad_kb: int = 0) -> None:
-    path = OUT_DIR / filename
-    pdf = FPDF()
-    pdf.add_page()
-    pdf.add_font("UniFont", "", FONT_PATH)
-    pdf.set_font("UniFont", size=14)
-    pdf.multi_cell(0, 8, text=title)
-    pdf.ln(4)
-    pdf.set_font("UniFont", size=11)
-    pdf.multi_cell(0, 6, text=body)
-
-    if pad_kb > 0:
-        pdf.embed_file(
-            bytes=b"\x00" * (pad_kb * 1024),
-            basename="pad.bin",
-            compress=False,
-        )
-
-    pdf.output(str(path))
-    set_file_date(path, date_str)
-
-
-def make_docx(filename: str, title: str, body: str, date_str: str, pad_kb: int = 0) -> None:
-    path = OUT_DIR / filename
-    doc = Document()
-    doc.add_heading(title, level=1)
-    for paragraph in body.split("\n"):
-        if paragraph.strip():
-            doc.add_paragraph(paragraph.strip())
-    if pad_kb > 0:
-        chunk = "Приложение с архивными данными и логами для проверки фильтра размера. " * 20
-        repeats = max(1, (pad_kb * 1024) // len(chunk.encode("utf-8")))
-        doc.add_paragraph(chunk * min(repeats, 80))
-    doc.save(str(path))
-    set_file_date(path, date_str)
-
-
-def make_txt(filename: str, body: str, date_str: str, pad_kb: int = 0) -> None:
-    path = OUT_DIR / filename
-    text = body
-    if pad_kb > 0:
-        block = "\n[LOG] Запись мониторинга системы: статус OK, задержки в норме."
-        needed = pad_kb * 1024
-        text += block * (needed // len(block.encode("utf-8")))
-    path.write_text(text, encoding="utf-8")
-    set_file_date(path, date_str)
-
 
 FILES = [
     ("pdf", "dogovor_arendy_ofisa_2026.pdf", "Договор аренды офисного помещения №14",
@@ -137,13 +67,106 @@ FILES = [
      "Крупный дамп текстовых логов для проверки фильтра 'больше 5 мб'.", "2026-05-19", 5400),
 ]
 
+EXTRA_DATES = {
+    "dogovor.txt": "2026-10-15",
+    "report_2026.docx": "2026-11-12",
+}
 
-def main() -> None:
+
+def find_font() -> str:
+    for path in FONT_CANDIDATES:
+        if os.path.exists(path):
+            return path
+    raise FileNotFoundError(
+        "Не найден кириллический TTF-шрифт. Установи его: apt install -y fonts-dejavu-core"
+    )
+
+
+def set_file_date(path: Path, date_str: str) -> None:
+    dt = datetime.strptime(date_str, "%Y-%m-%d")
+    ts = time.mktime(dt.timetuple())
+    os.utime(path, (ts, ts))
+
+
+def apply_dates_only() -> None:
+    date_map: dict[str, str] = {}
+    for item in FILES:
+        fname = item[1]
+        date_str = item[-2]
+        date_map[fname] = date_str
+    date_map.update(EXTRA_DATES)
+
+    updated = 0
+    for fname, date_str in date_map.items():
+        path = OUT_DIR / fname
+        if path.exists():
+            set_file_date(path, date_str)
+            updated += 1
+
+    print(f"Даты восстановлены для {updated} файлов в {OUT_DIR}")
+
+
+def make_pdf(filename: str, title: str, body: str, date_str: str, pad_kb: int = 0, font_path: str = "") -> None:
+    from fpdf import FPDF
+
+    path = OUT_DIR / filename
+    pdf = FPDF()
+    pdf.add_page()
+    pdf.add_font("UniFont", "", font_path)
+    pdf.set_font("UniFont", size=14)
+    pdf.multi_cell(0, 8, text=title)
+    pdf.ln(4)
+    pdf.set_font("UniFont", size=11)
+    pdf.multi_cell(0, 6, text=body)
+
+    if pad_kb > 0:
+        pdf.embed_file(
+            bytes=b"\x00" * (pad_kb * 1024),
+            basename="pad.bin",
+            compress=False,
+        )
+
+    pdf.output(str(path))
+    set_file_date(path, date_str)
+
+
+def make_docx(filename: str, title: str, body: str, date_str: str, pad_kb: int = 0) -> None:
+    from docx import Document
+
+    path = OUT_DIR / filename
+    doc = Document()
+    doc.add_heading(title, level=1)
+    for paragraph in body.split("\n"):
+        if paragraph.strip():
+            doc.add_paragraph(paragraph.strip())
+    if pad_kb > 0:
+        chunk = "Приложение с архивными данными и логами для проверки фильтра размера. " * 20
+        repeats = max(1, (pad_kb * 1024) // len(chunk.encode("utf-8")))
+        doc.add_paragraph(chunk * min(repeats, 80))
+    doc.save(str(path))
+    set_file_date(path, date_str)
+
+
+def make_txt(filename: str, body: str, date_str: str, pad_kb: int = 0) -> None:
+    path = OUT_DIR / filename
+    text = body
+    if pad_kb > 0:
+        block = "\n[LOG] Запись мониторинга системы: статус OK, задержки в норме."
+        needed = pad_kb * 1024
+        text += block * (needed // len(block.encode("utf-8")))
+    path.write_text(text, encoding="utf-8")
+    set_file_date(path, date_str)
+
+
+def generate_all() -> None:
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    font_path = find_font()
+
     for item in FILES:
         kind = item[0]
         if kind == "pdf":
             _, fname, title, body, dt, pad = item
-            make_pdf(fname, title, body, dt, pad)
+            make_pdf(fname, title, body, dt, pad, font_path)
         elif kind == "docx":
             _, fname, title, body, dt, pad = item
             make_docx(fname, title, body, dt, pad)
@@ -152,6 +175,21 @@ def main() -> None:
             make_txt(fname, body, dt, pad)
 
     print(f"Готово! Создано файлов: {len(FILES)} в папке {OUT_DIR}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Генератор демо-файлов Smart File Finder")
+    parser.add_argument(
+        "--dates-only",
+        action="store_true",
+        help="Только восстановить даты изменения (mtime) существующих файлов без перегенерации",
+    )
+    args = parser.parse_args()
+
+    if args.dates_only:
+        apply_dates_only()
+    else:
+        generate_all()
 
 
 if __name__ == "__main__":
