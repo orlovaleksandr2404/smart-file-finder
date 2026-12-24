@@ -11,20 +11,24 @@ if not exist "%ROOT_DIR%.env" (
     echo [Инфо] Создан .env из .env.example. Впишите LLM_API_KEY для AI-поиска.
 )
 
+if exist "%ROOT_DIR%scripts\generate_demo_files.py" (
+    python "%ROOT_DIR%scripts\generate_demo_files.py" --dates-only
+)
+
 if not exist "%BACKEND_DIR%\.venv" (
-    echo [1/3] Создаю venv и устанавливаю Python-зависимости...
+    echo [1/3] Создание venv и установка Python-зависимостей...
     python -m venv "%BACKEND_DIR%\.venv"
     "%BACKEND_DIR%\.venv\Scripts\pip.exe" install -r "%BACKEND_DIR%\requirements.txt"
 )
 
 if not exist "%FRONTEND_DIR%\node_modules" (
-    echo [2/3] Устанавливаю зависимости фронтенда...
+    echo [2/3] Установка зависимостей фронтенда...
     pushd "%FRONTEND_DIR%"
     call npm install
     popd
 )
 
-echo [3/3] Запускаю бэкенд и фронтенд...
+echo [3/3] Запуск бэкенда и фронтенда...
 start "Smart File Finder API" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000"
 
 timeout /t 2 /nobreak >nul

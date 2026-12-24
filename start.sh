@@ -25,15 +25,19 @@ if [ ! -f "$ROOT_DIR/.env" ]; then
   echo "       Укажите LLM_API_KEY в .env (иначе поиск будет работать в резервном режиме без AI)."
 fi
 
+if [ -f "$ROOT_DIR/scripts/generate_demo_files.py" ]; then
+  python3 "$ROOT_DIR/scripts/generate_demo_files.py" --dates-only
+fi
+
 if [ ! -d "$BACKEND_DIR/.venv" ]; then
-  echo "[1/3] Создаю виртуальное окружение Python и ставлю зависимости..."
+  echo "[1/3] Создание виртуального окружения Python и установка зависимостей..."
   python3 -m venv "$BACKEND_DIR/.venv"
   "$BACKEND_DIR/.venv/bin/pip" install --upgrade pip
   "$BACKEND_DIR/.venv/bin/pip" install -r "$BACKEND_DIR/requirements.txt"
 fi
 
 if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
-  echo "[2/3] Устанавливаю зависимости фронтенда (npm install)..."
+  echo "[2/3] Установка зависимостей фронтенда (npm install)..."
   (cd "$FRONTEND_DIR" && npm install)
 fi
 
@@ -47,7 +51,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "[3/3] Запускаю FastAPI (http://127.0.0.1:8000) и Vite (http://localhost:5173)..."
+echo "[3/3] Запуск FastAPI (http://127.0.0.1:8000) и Vite (http://localhost:5173)..."
 (
   cd "$BACKEND_DIR"
   exec "$BACKEND_DIR/.venv/bin/uvicorn" app.main:app --host 127.0.0.1 --port 8000
