@@ -66,7 +66,7 @@ cp .env.example .env
 ```env
 LLM_API_KEY=ваш_ключ
 LLM_MODEL=gemini-3.5-flash-lite
-LLM_BASE_URL=[https://generativelanguage.googleapis.com/v1beta/openai/](https://generativelanguage.googleapis.com/v1beta/openai/)
+LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
 DB_PATH=data/index.db
 ```
 
@@ -132,7 +132,7 @@ start.bat --desktop
 | `POST /api/folders/pick` | Выбор папки (через системное окно или путь в JSON) и индексация |
 | `DELETE /api/folders/{folder_id}` | Удаление папки и всех её файлов из базы (также есть `DELETE /api/folders?path=...`) |
 | `POST /api/index/rebuild` | Переиндексация всех папок (`?force=true` — перечитать все файлы заново) |
-| `POST /api/search` | Умный поиск по запросу на естественном языке (пустые/пробельные запросы возвращают `422`) |
+| `POST /api/search` | Умный поиск по запросу на естественном языке (пустые запросы возвращают `422`, запросы без букв и цифр — `400`) |
 | `POST /api/files/open` | Открытие файла (`mode: "file"`) или папки с ним (`mode: "folder"`) |
 
 ## Как проверить
