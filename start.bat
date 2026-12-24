@@ -25,7 +25,7 @@ if not exist "%FRONTEND_DIR%\node_modules" (
 )
 
 echo [3/3] Запускаю бэкенд и фронтенд...
-start "Smart File Finder API" cmd /k "cd /d %BACKEND_DIR% && .venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000"
+start "Smart File Finder API" /D "%BACKEND_DIR%" cmd /k ".venv\Scripts\uvicorn.exe app.main:app --host 127.0.0.1 --port 8000"
 
 timeout /t 2 /nobreak >nul
 echo Интерфейс: http://localhost:5173
