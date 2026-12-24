@@ -2,12 +2,14 @@ import os
 import tempfile
 import time
 import unittest
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
 from docx import Document
 from fastapi import HTTPException
+from pydantic import ValidationError
 
 from app import db
 from app.main import (
@@ -85,6 +87,41 @@ class TestParsersAndLlm(unittest.TestCase):
         filters = build_fallback_filters("покажи все файлы про бюджет txt")
         self.assertEqual(filters.extensions, ["txt"])
         self.assertEqual(filters.keywords, ["бюджет"])
+
+    def test_search_request_rejects_blank_query(self) -> None:
+        with self.assertRaises(ValidationError):
+            SearchRequest(query="   ")
+
+        req = SearchRequest(query="  договор аренды  ")
+        self.assertEqual(req.query, "договор аренды")
+
+    def test_pptx_text_extraction_and_yo_normalization(self) -> None:
+        slide_xml = (
+            '<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" '
+            'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+            "<p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r>"
+            "<a:t>Взаимные блокировки и отчёт</a:t>"
+            "</a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            pptx_file = Path(tmp) / "lecture.pptx"
+            with zipfile.ZipFile(pptx_file, "w") as zf:
+                zf.writestr("ppt/slides/slide1.xml", slide_xml)
+
+            self.assertEqual(
+                extract_text(pptx_file, "pptx"),
+                "Взаимные блокировки и отчет",
+            )
+
+    def test_normalize_filters_related_keywords_strips_stop_words(self) -> None:
+        filters = _normalize_filters(
+            {
+                "keywords": ["дедлок"],
+                "related_keywords": ["документ", "дедлок", "блокировка", "файл"],
+            }
+        )
+        self.assertEqual(filters.keywords, ["дедлок"])
+        self.assertEqual(filters.related_keywords, ["блокировка"])
 
 
 class TestIndexSearchAndApi(unittest.TestCase):
@@ -189,6 +226,38 @@ class TestIndexSearchAndApi(unittest.TestCase):
         with db.get_connection() as conn:
             fts_count = conn.execute("SELECT COUNT(*) FROM files_fts").fetchone()[0]
         self.assertEqual(fts_count, 0)
+
+    def test_search_by_path_related_keywords_and_date_relaxation(self) -> None:
+        lectures_dir = self.docs_dir / "Лекции"
+        lectures_dir.mkdir()
+        lecture_file = lectures_dir / "2_1_processy.txt"
+        lecture_file.write_text("Взаимные блокировки и синхронизация потоков.", encoding="utf-8")
+        _set_mtime(lecture_file, "2026-10-18")
+
+        pick_folder(FolderPickRequest(path=str(self.docs_dir)))
+
+        res_path = execute_search(ParsedFilters(keywords=["лекция"]))
+        self.assertEqual([r.name for r in res_path], ["2_1_processy.txt"])
+        self.assertIn("В пути к файлу: лекция", res_path[0].match_reasons)
+
+        res_rel = execute_search(
+            ParsedFilters(keywords=["дедлок"], related_keywords=["блокировка"])
+        )
+        self.assertEqual([r.name for r in res_rel], ["2_1_processy.txt"])
+        self.assertTrue(any("По смыслу:" in r for r in res_rel[0].match_reasons))
+
+        res_date = execute_search(
+            ParsedFilters(
+                date_from="2026-10-18",
+                date_to="2026-10-18",
+                keywords=["абракадабра"],
+            )
+        )
+        self.assertEqual([r.name for r in res_date], ["2_1_processy.txt"])
+        self.assertIn(
+            "Показано по фильтрам (точные слова не встретились)",
+            res_date[0].match_reasons,
+        )
 
     def test_delete_folder_by_path_and_404(self) -> None:
         folder = pick_folder(FolderPickRequest(path=str(self.docs_dir)))
