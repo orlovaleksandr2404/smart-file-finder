@@ -33,7 +33,7 @@ ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _build_system_prompt(today: date) -> str:
-    return f"""Ты парсер поисковых запросов для локальной утилиты поиска файлов.
+    return f"""Ты умный парсер поисковых запросов для локальной утилиты поиска файлов.
 Текущая дата: {today.isoformat()} (год: {today.year}, месяц: {today.month}, день: {today.day}).
 
 Преобразуй запрос пользователя на естественном языке в СТРОГИЙ JSON без пояснений и без markdown.
@@ -44,15 +44,17 @@ def _build_system_prompt(today: date) -> str:
   "date_to": "YYYY-MM-DD" или null,
   "min_size_bytes": число или null,
   "max_size_bytes": число или null,
-  "keywords": ["слово1", "слово2"]
+  "keywords": ["слово1", "слово2"],
+  "related_keywords": ["синоним1", "термин2"]
 }}
 
 Правила:
-1. extensions: список расширений в нижнем регистре БЕЗ точки (например "ворд"/"word" -> ["docx", "doc"], "пдф" -> ["pdf"], "текстовый" -> ["txt"], "таблица"/"excel" -> ["xlsx", "xls", "csv"]). Если тип файла не указан — пустой список [].
-2. date_from / date_to: вычисляй относительно текущей даты {today.isoformat()} в формате YYYY-MM-DD. Примеры: "вчера", "за прошлую неделю", "за осень", "в 2025 году". Если период не указан — null.
+1. extensions: список расширений в нижнем регистре БЕЗ точки ("ворд"/"word" -> ["docx", "doc"], "пдф" -> ["pdf"], "текстовый" -> ["txt"], "презентация"/"слайды" -> ["pptx", "ppt", "pdf"], "таблица"/"excel" -> ["xlsx", "xls", "csv"]). Если тип файла не указан — [].
+2. date_from / date_to: вычисляй относительно текущей даты {today.isoformat()} в формате YYYY-MM-DD. Примеры: "вчера", "за прошлую неделю", "за осень", "за 18 октября", "в 2025 году". Если период не указан — null.
 3. min_size_bytes / max_size_bytes: переводи в байты (1 КБ = 1024, 1 МБ = 1048576, 1 ГБ = 1073741824). Если размер не указан — null.
-4. keywords: только значимые слова для поиска в имени или тексте файла, желательно в начальной форме (леммы) или основе. НЕ включай туда слова-команды ("найди", "файл", "документ"), названия типов файлов ("pdf", "ворд"), даты и размеры. Если кроме фильтров слов нет — [].
-5. Верни ТОЛЬКО валидный JSON-объект."""
+4. keywords: только значимые слова по теме из самого запроса в начальной форме (леммы). НЕ включай команды ("найди", "покажи", "файл", "документ"), форматы ("pdf", "ворд"), даты и размеры. Если пользователь ищет по общим словам вроде "лекция" или "конспект" вместе с конкретной темой ("найди лекцию про потоки"), в keywords ставь тему (["поток"]), а слово "лекция" перенеси в related_keywords. Если темы нет ("найди лекцию за 18 октября"), оставь ["лекция"] в keywords.
+5. related_keywords: до 5–6 синонимов, переводов (англ/рус) или близких по смыслу терминов, которые могут встретиться в тексте искомого файла (например: "дедлок" -> ["взаимная", "блокировка", "deadlock", "синхронизация"], "лекция" -> ["тема", "занятие", "презентация", "слайд"], "договор" -> ["контракт", "соглашение"]). Если запрос без темы ("покажи все pdf") — [].
+6. Верни ТОЛЬКО валидный JSON-объект."""
 
 
 def _extract_json_object(raw_text: str) -> dict:
@@ -102,6 +104,15 @@ def _normalize_filters(raw: dict) -> ParsedFilters:
                 if len(word) >= 2 and word not in keywords:
                     keywords.append(word)
 
+    raw_related = raw.get("related_keywords") or []
+    related_keywords: list[str] = []
+    if isinstance(raw_related, list):
+        for kw in raw_related:
+            if isinstance(kw, str):
+                word = kw.strip().lower()
+                if len(word) >= 2 and word not in STOP_WORDS and word not in keywords and word not in related_keywords:
+                    related_keywords.append(word)
+
     return ParsedFilters(
         extensions=extensions,
         date_from=_clean_date(raw.get("date_from")),
@@ -109,8 +120,8 @@ def _normalize_filters(raw: dict) -> ParsedFilters:
         min_size_bytes=_clean_int(raw.get("min_size_bytes")),
         max_size_bytes=_clean_int(raw.get("max_size_bytes")),
         keywords=keywords,
+        related_keywords=related_keywords,
     )
-
 
 def build_fallback_filters(query: str) -> ParsedFilters:
     tokens = re.findall(r"[а-яёa-z0-9_-]+", query.lower())
@@ -171,6 +182,7 @@ def parse_query_to_filters(query: str) -> tuple[ParsedFilters, bool]:
             and filters.min_size_bytes is None
             and filters.max_size_bytes is None
             and not filters.keywords
+            and not filters.related_keywords
         ):
             return build_fallback_filters(query), True
 

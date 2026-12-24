@@ -1,5 +1,5 @@
-from typing import Literal
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class FolderItem(BaseModel):
@@ -26,7 +26,9 @@ class RebuildResponse(BaseModel):
 
 
 class SearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, examples=["pdf договор аренды за осень меньше 5 мб"])
+    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = Field(
+        examples=["pdf договор аренды за осень меньше 5 мб"]
+    )
 
 
 class ParsedFilters(BaseModel):
@@ -36,6 +38,7 @@ class ParsedFilters(BaseModel):
     min_size_bytes: int | None = None
     max_size_bytes: int | None = None
     keywords: list[str] = Field(default_factory=list)
+    related_keywords: list[str] = Field(default_factory=list)
 
 
 class SearchResultItem(BaseModel):

@@ -45,26 +45,27 @@ def init_db() -> None:
             CREATE VIRTUAL TABLE IF NOT EXISTS files_fts USING fts5(
                 name,
                 content_text,
+                path,
                 content='files',
                 content_rowid='id',
                 tokenize='unicode61'
             );
 
             CREATE TRIGGER IF NOT EXISTS files_ai AFTER INSERT ON files BEGIN
-                INSERT INTO files_fts(rowid, name, content_text)
-                VALUES (new.id, new.name, new.content_text);
+                INSERT INTO files_fts(rowid, name, content_text, path)
+                VALUES (new.id, new.name, new.content_text, new.path);
             END;
 
             CREATE TRIGGER IF NOT EXISTS files_ad AFTER DELETE ON files BEGIN
-                INSERT INTO files_fts(files_fts, rowid, name, content_text)
-                VALUES ('delete', old.id, old.name, old.content_text);
+                INSERT INTO files_fts(files_fts, rowid, name, content_text, path)
+                VALUES ('delete', old.id, old.name, old.content_text, old.path);
             END;
 
             CREATE TRIGGER IF NOT EXISTS files_au AFTER UPDATE ON files BEGIN
-                INSERT INTO files_fts(files_fts, rowid, name, content_text)
-                VALUES ('delete', old.id, old.name, old.content_text);
-                INSERT INTO files_fts(rowid, name, content_text)
-                VALUES (new.id, new.name, new.content_text);
+                INSERT INTO files_fts(files_fts, rowid, name, content_text, path)
+                VALUES ('delete', old.id, old.name, old.content_text, old.path);
+                INSERT INTO files_fts(rowid, name, content_text, path)
+                VALUES (new.id, new.name, new.content_text, new.path);
             END;
             """
         )
