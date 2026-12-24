@@ -1,4 +1,5 @@
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -10,11 +11,20 @@ import webview
 ROOT_DIR = Path(__file__).resolve().parent
 BACKEND_DIR = ROOT_DIR / "backend"
 DIST_DIR = ROOT_DIR / "frontend" / "dist"
+DATES_SCRIPT = ROOT_DIR / "scripts" / "generate_demo_files.py"
 
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.main import app  
+
+
+def _restore_demo_dates() -> None:
+    if DATES_SCRIPT.exists():
+        subprocess.run(
+            [sys.executable, str(DATES_SCRIPT), "--dates-only"],
+            check=False,
+        )
 
 
 def _find_free_port(preferred: int = 8000) -> int:
@@ -40,6 +50,8 @@ def main() -> None:
         raise FileNotFoundError(
             "Папка frontend/dist не найдена. Сначала выполните: cd frontend && npm run build"
         )
+
+    _restore_demo_dates()
 
     port = _find_free_port(8000)
     server_thread = threading.Thread(
