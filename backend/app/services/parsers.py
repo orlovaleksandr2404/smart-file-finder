@@ -1,4 +1,6 @@
 import logging
+import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 
 from docx import Document
@@ -6,7 +8,7 @@ from pypdf import PdfReader
 
 logger = logging.getLogger(__name__)
 
-TEXT_EXTENSIONS = {"txt", "pdf", "docx"}
+TEXT_EXTENSIONS = {"txt", "pdf", "docx", "pptx"}
 MAX_TEXT_CHARS = 200_000
 
 
@@ -60,6 +62,26 @@ def _read_docx(path: Path) -> str:
     return "\n".join(parts)
 
 
+def _read_pptx(path: Path) -> str:
+    parts: list[str] = []
+    with zipfile.ZipFile(path) as zf:
+        slide_names = sorted(
+            name
+            for name in zf.namelist()
+            if name.startswith("ppt/slides/slide") and name.endswith(".xml")
+        )
+        for slide_name in slide_names:
+            root = ET.fromstring(zf.read(slide_name))
+            texts = [
+                elem.text.strip()
+                for elem in root.iter()
+                if elem.tag.endswith("}t") and elem.text and elem.text.strip()
+            ]
+            if texts:
+                parts.append(" ".join(texts))
+    return "\n".join(parts)
+
+
 def extract_text(path: Path, extension: str) -> str:
     if extension not in TEXT_EXTENSIONS:
         return ""
@@ -70,6 +92,8 @@ def extract_text(path: Path, extension: str) -> str:
             text = _read_pdf(path)
         elif extension == "docx":
             text = _read_docx(path)
+        elif extension == "pptx":
+            text = _read_pptx(path)
         else:
             return ""
     except Exception as exc:

@@ -30,16 +30,16 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
     {
       "id": 1,
       "path": "/root/smart-file-finder/demo_files",
-      "files_count": 12,
-      "last_indexed_at": "2026-12-03 08:30:00"
+      "files_count": 27,
+      "last_indexed_at": "2026-12-24T12:30:00"
     }
   ],
-  "total_files": 12
+  "total_files": 27
 }
 ```
 
 ### `POST /api/folders/pick`
-Добавляет папку и сразу запускает её индексацию. Если `path` не передан (или `null`), открывается системный диалог выбора папки.
+Добавляет папку и сразу рекурсивно индексирует её содержимое (включая вложенные папки; извлечение текста для `.txt`, `.pdf`, `.docx`, `.pptx`). Если `path` не передан (или `null`), открывается системный диалог выбора папки.
 
 Запрос (опционально):
 ```json
@@ -53,8 +53,8 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
 {
   "id": 1,
   "path": "/root/smart-file-finder/demo_files",
-  "files_count": 12,
-  "last_indexed_at": "2026-12-03 08:30:00"
+  "files_count": 27,
+  "last_indexed_at": "2026-12-24T12:30:00"
 }
 ```
 
@@ -81,7 +81,7 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
 ```json
 {
   "status": "ok",
-  "indexed_files": 12,
+  "indexed_files": 27,
   "skipped_files": 0,
   "duration_ms": 185
 }
@@ -92,7 +92,7 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
 ## 3. Умный поиск
 
 ### `POST /api/search`
-Преобразует запрос на естественном языке в структурированные фильтры через OpenAI-совместимый LLM API (по умолчанию Google AI Studio / `gemini-3.5-flash-lite`) и выполняет поиск по SQLite + FTS5.
+Преобразует запрос на естественном языке в структурированные фильтры и семантические синонимы через OpenAI-совместимый LLM API (по умолчанию Google AI Studio / `gemini-3.5-flash-lite`) и выполняет трёхступенчатый поиск по SQLite + FTS5 (имя файла, текст, путь папки).
 
 Запрос:
 ```json
@@ -107,26 +107,27 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
   "query": "найди pdf договор аренды за осень меньше 5 мб",
   "fallback_used": false,
   "parsed_filters": {
-    "extensions": ["pdf", "docx"],
+    "extensions": ["pdf"],
     "date_from": "2026-09-01",
     "date_to": "2026-11-30",
     "min_size_bytes": null,
     "max_size_bytes": 5242880,
-    "keywords": ["договор", "аренда"]
+    "keywords": ["договор", "аренда"],
+    "related_keywords": ["контракт", "соглашение", "помещение"]
   },
   "results": [
     {
       "id": 1,
-      "name": "dogovor_arendy_2026.pdf",
-      "path": "/root/smart-file-finder/demo_files/dogovor_arendy_2026.pdf",
+      "name": "dogovor_arendy_ofisa_2026.pdf",
+      "path": "/root/smart-file-finder/demo_files/dogovor_arendy_ofisa_2026.pdf",
       "extension": "pdf",
-      "size_bytes": 1420500,
-      "modified_at": "2026-10-18T14:20:00",
-      "snippet": "...настоящий <mark>договор</mark> <mark>аренды</mark> помещения заключен сроком на 11 месяцев...",
+      "size_bytes": 1241782,
+      "modified_at": "2026-10-12T00:00:00",
+      "snippet": "...настоящий <mark>договор</mark> <mark>аренды</mark> заключен сроком на 11 месяцев...",
       "match_reasons": [
         "Тип файла: PDF",
         "Изменён в период 2026-09-01 — 2026-11-30",
-        "Размер подходит (1.4 МБ)",
+        "Размер подходит (1.2 МБ)",
         "Найдено в тексте: договор, аренда"
       ]
     }
@@ -134,8 +135,13 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
 }
 ```
 
+Ошибки:
+- `400 Bad Request` — запрос не содержит букв или цифр.
+- `422 Unprocessable Entity` — пустой или состоящий только из пробелов `query`.
+
 Примечания для фронтенда:
 - `fallback_used: true` означает, что LLM была недоступна или вернула некорректный JSON, поэтому выполнен резервный полнотекстовый поиск.
+- `related_keywords` используется бэкендом для расширения поиска по смыслу, если по точным `keywords` совпадений нет.
 - Пустые массивы фильтров приходят как `[]`, незаданные границы дат и размеров — как `null`.
 
 ---
@@ -148,7 +154,7 @@ Base URL (dev): `http://127.0.0.1:8000` (фронтенд проксирует `
 Запрос:
 ```json
 {
-  "path": "/root/smart-file-finder/demo_files/dogovor_arendy_2026.pdf",
+  "path": "/root/smart-file-finder/demo_files/dogovor_arendy_ofisa_2026.pdf",
   "mode": "file"
 }
 ```

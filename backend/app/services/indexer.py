@@ -98,6 +98,14 @@ def index_folder(folder_id: int, folder_path: str, force: bool = False) -> tuple
                             size_bytes, modified_at, content_text
                         )
                         VALUES (?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(path) DO UPDATE SET
+                            folder_id = excluded.folder_id,
+                            name = excluded.name,
+                            extension = excluded.extension,
+                            size_bytes = excluded.size_bytes,
+                            modified_at = excluded.modified_at,
+                            content_text = excluded.content_text,
+                            indexed_at = datetime('now')
                         """,
                         (
                             folder_id,

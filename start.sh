@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BACKEND_DIR="$ROOT_DIR/backend"
 FRONTEND_DIR="$ROOT_DIR/frontend"
+MODE="${1:-web}"
 
 if ! command -v npm >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
   source "$HOME/.nvm/nvm.sh"
@@ -39,6 +40,21 @@ fi
 if [ ! -d "$FRONTEND_DIR/node_modules" ]; then
   echo "[2/3] Установка зависимостей фронтенда (npm install)..."
   (cd "$FRONTEND_DIR" && npm install)
+fi
+
+if [ "$MODE" = "--desktop" ]; then
+  if [ ! -f "$FRONTEND_DIR/dist/index.html" ]; then
+    echo "[3/3] Сборка фронтенда (npm run build)..."
+    (cd "$FRONTEND_DIR" && npm run build)
+  fi
+
+  if ! "$BACKEND_DIR/.venv/bin/python" -c "import webview" >/dev/null 2>&1; then
+    echo "Установка pywebview..."
+    "$BACKEND_DIR/.venv/bin/pip" install pywebview
+  fi
+
+  echo "Запуск десктопного окна Smart File Finder..."
+  exec "$BACKEND_DIR/.venv/bin/python" "$ROOT_DIR/desktop.py"
 fi
 
 BACK_PID=""

@@ -1,3 +1,4 @@
+import re
 import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -164,6 +165,12 @@ def rebuild_index(force: bool = Query(default=False)):
 
 @app.post("/api/search", response_model=SearchResponse)
 def search_files(payload: SearchRequest):
+    if not re.search(r"[а-яёa-z0-9]", payload.query, re.IGNORECASE):
+        raise HTTPException(
+            status_code=400,
+            detail="Введите осмысленный запрос (нужна хотя бы одна буква или цифра)",
+        )
+
     parsed_filters, fallback_used = parse_query_to_filters(payload.query)
     results = execute_search(parsed_filters, fallback_used=fallback_used)
     return SearchResponse(
@@ -172,7 +179,6 @@ def search_files(payload: SearchRequest):
         parsed_filters=parsed_filters,
         results=results,
     )
-
 
 @app.post("/api/files/open", response_model=OpenFileResponse)
 def open_file(payload: OpenFileRequest):
